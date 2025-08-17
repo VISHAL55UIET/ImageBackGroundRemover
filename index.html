@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magic BG Remover | Transparent Image Creator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .dropzone {
+            border: 2px dashed #6366f1;
+            border-radius: 0.75rem;
+            transition: all 0.3s ease;
+        }
+        .dropzone.active {
+            border-color: #10b981;
+            background-color: rgba(16, 185, 129, 0.05);
+        }
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #6366f1;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .image-container {
+            position: relative;
+            overflow: hidden;
+            background-image: 
+                linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+                linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+                linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        .slider-container:hover .slider::-webkit-slider-thumb {
+            opacity: 1;
+        }
+        .slider::-webkit-slider-thumb {
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-4xl md:text-5xl font-bold text-indigo-600 mb-3">Magic BG Remover</h1>
+            <p class="text-gray-600 max-w-2xl mx-auto">Upload any image and instantly remove the background with AI-powered precision. Download your transparent PNG with one click!</p>
+        </header>
+
+        <!-- Main Content -->
+        <div class="flex flex-col lg:flex-row gap-8 items-center justify-center">
+            <!-- Upload Section -->
+            <div class="w-full lg:w-1/2">
+                <div id="dropzone" class="dropzone p-8 text-center cursor-pointer bg-white rounded-xl shadow-lg hover:shadow-xl transition-shadow">
+                    <div class="flex flex-col items-center justify-center space-y-4">
+                        <div class="p-4 bg-indigo-100 rounded-full">
+                            <i class="fas fa-cloud-upload-alt text-indigo-600 text-3xl"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-800">Drag & Drop your image here</h3>
+                        <p class="text-gray-500">or click to browse files</p>
+                        <input type="file" id="fileInput" class="hidden" accept="image/*">
+                        <button id="uploadBtn" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
+                            Select Image
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div id="controls" class="mt-6 bg-white p-6 rounded-xl shadow-lg hidden">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 mb-2">Brush Size</label>
+                        <div class="slider-container">
+                            <input type="range" id="brushSize" min="1" max="50" value="15" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+                    <div class="flex gap-3 mb-4">
+                        <button id="keepBtn" class="flex-1 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors flex items-center justify-center gap-2">
+                            <i class="fas fa-check-circle"></i> Keep
+                        </button>
+                        <button id="removeBtn" class="flex-1 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors flex items-center justify-center gap-2">
+                            <i class="fas fa-times-circle"></i> Remove
+                        </button>
+                    </div>
+                    <div class="flex gap-3">
+                        <button id="resetBtn" class="flex-1 px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors flex items-center justify-center gap-2">
+                            <i class="fas fa-undo"></i> Reset
+                        </button>
+                        <button id="downloadBtn" class="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
+                            <i class="fas fa-download"></i> Download
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview Section -->
+            <div class="w-full lg:w-1/2">
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">Preview</h3>
+                    <div id="previewContainer" class="image-container aspect-square w-full flex items-center justify-center bg-gray-100 rounded-lg">
+                        <div id="previewPlaceholder" class="text-center p-8">
+                            <i class="fas fa-image text-gray-300 text-5xl mb-3"></i>
+                            <p class="text-gray-400">Your transparent image will appear here</p>
+                        </div>
+                        <canvas id="previewCanvas" class="hidden max-w-full max-h-[400px]"></canvas>
+                    </div>
+                    <div id="loadingIndicator" class="hidden mt-4 text-center">
+                        <div class="loading-spinner mx-auto"></div>
+                        <p class="text-gray-600 mt-3">Processing your image...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Features Section -->
+        <div class="mt-16">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-8">How It Works</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow">
+                    <div class="text-indigo-600 text-3xl mb-4">
+                        <i class="fas fa-upload"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">1. Upload Image</h3>
+                    <p class="text-gray-600">Drag & drop your image or click to browse files from your device.</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow">
+                    <div class="text-indigo-600 text-3xl mb-4">
+                        <i class="fas fa-magic"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">2. AI Processing</h3>
+                    <p class="text-gray-600">Our AI automatically detects and removes the background in seconds.</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow">
+                    <div class="text-indigo-600 text-3xl mb-4">
+                        <i class="fas fa-download"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">3. Download</h3>
+                    <p class="text-gray-600">Get your transparent PNG with one click, ready to use anywhere.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // DOM Elements
+            const dropzone = document.getElementById('dropzone');
+            const fileInput = document.getElementById('fileInput');
+            const uploadBtn = document.getElementById('uploadBtn');
+            const previewPlaceholder = document.getElementById('previewPlaceholder');
+            const previewCanvas = document.getElementById('previewCanvas');
+            const previewContainer = document.getElementById('previewContainer');
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            const controls = document.getElementById('controls');
+            const keepBtn = document.getElementById('keepBtn');
+            const removeBtn = document.getElementById('removeBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const brushSize = document.getElementById('brushSize');
+
+            // State variables
+            let originalImage = null;
+            let processedImage = null;
+            let isDrawing = false;
+            let currentTool = 'remove'; // 'keep' or 'remove'
+            let ctx = previewCanvas.getContext('2d');
+            let maskCtx = null;
+            let maskCanvas = null;
+            let imageData = null;
+
+            // Event Listeners
+            uploadBtn.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', handleFileSelect);
+            dropzone.addEventListener('dragover', handleDragOver);
+            dropzone.addEventListener('dragleave', handleDragLeave);
+            dropzone.addEventListener('drop', handleDrop);
+            keepBtn.addEventListener('click', () => currentTool = 'keep');
+            removeBtn.addEventListener('click', () => currentTool = 'remove');
+            resetBtn.addEventListener('click', resetImage);
+            downloadBtn.addEventListener('click', downloadImage);
+
+            // Canvas event listeners
+            previewCanvas.addEventListener('mousedown', startDrawing);
+            previewCanvas.addEventListener('mousemove', draw);
+            previewCanvas.addEventListener('mouseup', stopDrawing);
+            previewCanvas.addEventListener('mouseout', stopDrawing);
+            previewCanvas.addEventListener('touchstart', handleTouchStart);
+            previewCanvas.addEventListener('touchmove', handleTouchMove);
+            previewCanvas.addEventListener('touchend', stopDrawing);
+
+            // File handling
+            function handleFileSelect(e) {
+                const file = e.target.files[0];
+                if (file && file.type.match('image.*')) {
+                    processImage(file);
+                }
+            }
+
+            function handleDragOver(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.classList.add('active');
+            }
+
+            function handleDragLeave(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.classList.remove('active');
+            }
+
+            function handleDrop(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.classList.remove('active');
+                
+                const file = e.dataTransfer.files[0];
+                if (file && file.type.match('image.*')) {
+                    processImage(file);
+                }
+            }
+
+            // Image processing
+            function processImage(file) {
+                loadingIndicator.classList.remove('hidden');
+                controls.classList.add('hidden');
+                previewPlaceholder.classList.add('hidden');
+                previewCanvas.classList.add('hidden');
+                
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    originalImage = new Image();
+                    originalImage.onload = function() {
+                        // Simulate AI processing (in a real app, you'd call an API here)
+                        setTimeout(() => {
+                            loadingIndicator.classList.add('hidden');
+                            setupCanvas(originalImage);
+                            simulateBackgroundRemoval();
+                            controls.classList.remove('hidden');
+                        }, 1500);
+                    };
+                    originalImage.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            function setupCanvas(image) {
+                // Set canvas dimensions
+                const maxSize = 800;
+                let width = image.width;
+                let height = image.height;
+                
+                if (width > height && width > maxSize) {
+                    height *= maxSize / width;
+                    width = maxSize;
+                } else if (height > maxSize) {
+                    width *= maxSize / height;
+                    height = maxSize;
+                }
+                
+                previewCanvas.width = width;
+                previewCanvas.height = height;
+                
+                // Create mask canvas
+                if (!maskCanvas) {
+                    maskCanvas = document.createElement('canvas');
+                    maskCanvas.width = width;
+                    maskCanvas.height = height;
+                    maskCtx = maskCanvas.getContext('2d');
+                    
+                    // Fill mask with black (fully transparent)
+                    maskCtx.fillStyle = 'black';
+                    maskCtx.fillRect(0, 0, width, height);
+                }
+                
+                // Draw original image
+                ctx.drawImage(image, 0, 0, width, height);
+                previewCanvas.classList.remove('hidden');
+                
+                // Store image data
+                imageData = ctx.getImageData(0, 0, width, height);
+            }
+
+            function simulateBackgroundRemoval() {
+                // This is a simulation - in a real app you'd use an AI API
+                // Here we just make a simple color-based background removal
+                const width = previewCanvas.width;
+                const height = previewCanvas.height;
+                
+                // Create a temporary canvas to work with
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = width;
+                tempCanvas.height = height;
+                const tempCtx = tempCanvas.getContext('2d');
+                tempCtx.drawImage(originalImage, 0, 0, width, height);
+                
+                // Get pixel data
+                const imageData = tempCtx.getImageData(0, 0, width, height);
+                const data = imageData.data;
+                
+                // Simple background removal (detecting light colors)
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i];
+                    const g = data[i + 1];
+                    const b = data[i + 2];
+                    
+                    // Simple brightness calculation
+                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                    
+                    if (brightness > 200) { // Threshold for "background"
+                        data[i + 3] = 0; // Set alpha to 0 (transparent)
+                    }
+                }
+                
+                tempCtx.putImageData(imageData, 0, 0);
+                processedImage = new Image();
+                processedImage.src = tempCanvas.toDataURL();
+                
+                // Draw the processed image
+                ctx.clearRect(0, 0, width, height);
+                ctx.drawImage(processedImage, 0, 0, width, height);
+            }
+
+            // Drawing tools
+            function startDrawing(e) {
+                isDrawing = true;
+                draw(e);
+            }
+
+            function draw(e) {
+                if (!isDrawing) return;
+                
+                const rect = previewCanvas.getBoundingClientRect();
+                let x, y;
+                
+                if (e.type.includes('touch')) {
+                    x = e.touches[0].clientX - rect.left;
+                    y = e.touches[0].clientY - rect.top;
+                } else {
+                    x = e.clientX - rect.left;
+                    y = e.clientY - rect.top;
+                }
+                
+                // Scale coordinates to match canvas size
+                x = x * (previewCanvas.width / rect.width);
+                y = y * (previewCanvas.height / rect.height);
+                
+                const brushRadius = parseInt(brushSize.value);
+                
+                // Draw on mask
+                maskCtx.beginPath();
+                maskCtx.arc(x, y, brushRadius, 0, Math.PI * 2);
+                maskCtx.fillStyle = currentTool === 'keep' ? 'white' : 'black';
+                maskCtx.fill();
+                
+                // Apply mask to preview
+                applyMask();
+            }
+
+            function stopDrawing() {
+                isDrawing = false;
+            }
+
+            function handleTouchStart(e) {
+                e.preventDefault();
+                startDrawing(e);
+            }
+
+            function handleTouchMove(e) {
+                e.preventDefault();
+                draw(e);
+            }
+
+            function applyMask() {
+                // Get the original image data
+                const width = previewCanvas.width;
+                const height = previewCanvas.height;
+                
+                // Create a temporary canvas for the original image
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = width;
+                tempCanvas.height = height;
+                const tempCtx = tempCanvas.getContext('2d');
+                tempCtx.drawImage(originalImage, 0, 0, width, height);
+                
+                // Get the mask data
+                const maskData = maskCtx.getImageData(0, 0, width, height);
+                
+                // Get the original image data
+                const originalData = tempCtx.getImageData(0, 0, width, height);
+                
+                // Apply the mask
+                for (let i = 0; i < originalData.data.length; i += 4) {
+                    // The mask is grayscale, we just check the red channel
+                    const maskValue = maskData.data[i];
+                    
+                    // If mask is black (0), make pixel transparent
+                    if (maskValue === 0) {
+                        originalData.data[i + 3] = 0; // Set alpha to 0
+                    }
+                }
+                
+                // Put the modified data back to the preview canvas
+                ctx.putImageData(originalData, 0, 0);
+            }
+
+            // Reset and download
+            function resetImage() {
+                if (!originalImage) return;
+                
+                // Reset mask
+                maskCtx.fillStyle = 'black';
+                maskCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+                
+                // Redraw original image
+                ctx.drawImage(originalImage, 0, 0, previewCanvas.width, previewCanvas.height);
+            }
+
+            function downloadImage() {
+                if (!previewCanvas) return;
+                
+                const link = document.createElement('a');
+                link.download = 'transparent-image.png';
+                link.href = previewCanvas.toDataURL('image/png');
+                link.click();
+            }
+        });
+    </script>
+</body>
+</html>
